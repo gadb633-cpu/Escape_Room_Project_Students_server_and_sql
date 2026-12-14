@@ -1,4 +1,4 @@
-import mysql.connector 
+import mysql.connector
 
 def connection_db():
     con = mysql.connector.connect(
@@ -23,7 +23,7 @@ def query(query,params=()):
         cursor.close()
         con.close()
             
-def query(query,params=(),fetchall = True):
+def select_query(query,params=(),fetchall = True):
     con=connection_db()
     try:
         cursor = con.cursor()
