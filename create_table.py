@@ -18,9 +18,6 @@ def create_tables():
         CREATE TABLE IF NOT EXISTS Puzzles(  
         puzzle_id int NOT NULL PRIMARY KEY AUTO_INCREMENT,
         room_id int,
-        CONSTRAINT fk_Room
-        FOREIGN KEY (room_id)
-        REFERENCES Rooms(room_id),
         question VARCHAR(255) NOT NULL,
         answer VARCHAR(255) NOT NULL,
         puzzle_type VARCHAR(50) NOT NULL,
@@ -28,25 +25,16 @@ def create_tables():
     query('''
         CREATE TABLE IF NOT EXISTS Bookings(  
         booking_id int NOT NULL PRIMARY KEY AUTO_INCREMENT,
-        room_id int,
-        CONSTRAINT fk_Rooms
-        FOREIGN KEY (room_id)
-        REFERENCES Rooms(room_id),
-        team_id INT,
-        CONSTRAINT fk_Team
-        FOREIGN KEY (team_id)
-        REFERENCES Teams(team_id),
+        room_id INT NOT NULL,
+        team_id INT NOT NULL,
         start_time DATETIME,
         status VARCHAR(20));''')
     query('''
         CREATE TABLE IF NOT EXISTS Games(  
         game_id int NOT NULL PRIMARY KEY AUTO_INCREMENT,
-        booking_id int,
-        CONSTRAINT fk_Booking
-        FOREIGN KEY (booking_id)
-        REFERENCES Bookings(booking_id),
+        booking_id INT NOT NULL,
         status VARCHAR(20),
-        time_used TIMESTAMP,
+        time_used INT,
         hints_used INT,
         mistakes INT,
         solved_count INT,
@@ -54,13 +42,7 @@ def create_tables():
     query('''
         CREATE TABLE IF NOT EXISTS Game_puzzles(  
         game_puzzles_id int NOT NULL PRIMARY KEY AUTO_INCREMENT,
-        game_id int UNIQUE,
-        CONSTRAINT fk_Game
-        FOREIGN KEY (game_id)
-        REFERENCES Games(game_id),
-        puzzle_id INT UNIQUE,
-        CONSTRAINT fk_Puzzle
-        FOREIGN KEY (puzzle_id)
-        REFERENCES Puzzles(puzzle_id),
+        game_id INT ,
+        puzzle_id INT ,
         is_solved BOOLEAN,
         hint_used INT);''')

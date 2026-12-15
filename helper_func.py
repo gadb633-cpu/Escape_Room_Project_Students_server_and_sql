@@ -1,5 +1,6 @@
 from fastapi import HTTPException
-from db.dal import query
+from db.dal import query,select_query
+from datetime import datetime
 
 def get_info_to_put(room:dict):
     keys= []
@@ -13,11 +14,41 @@ def get_info_to_put(room:dict):
 def check_if_found(result):
     if not result:
         raise HTTPException(status_code=404,detail="not found!!")
+
+def check_answer(puzzle,correct_answer):
+    if puzzle["puzzle_type"] =="TEXT":
+        if correct_answer.strip().upper() == puzzle["answer"]:
+            return True
+        return False
+    elif puzzle["puzzle_type"] =="NUMBER":
+        if str(correct_answer) == puzzle["answer"]:
+            return True
+        return False
     
-# def put_func(item_id,put_info,type_id): 
-#     info_dict= put_info.model_dump(exclude_none=True)
-#     keys,values = get_info_to_put(info_dict)
-#     values.append(item_id)
-#     result = query(f"UPDATE Puzzles SET {keys} WHERE {type_id} = %s;",(values))
-#     check_if_found(result)
-#     return result
+def check_room_id(room_id,players):
+    result = select_query("SELECT * FROM Rooms WHERE room_id = %s;",(room_id,))
+    if not result:
+        raise HTTPException(status_code=404,detail="room id not found!!")
+    if not result["is_active"]:
+        raise HTTPException(status_code=409,detail="room not active!!")
+    if result["max_players"] < players:
+        raise HTTPException(status_code=409,detail="it's to much players!!")
+            
+def check_team_id(team_id):  
+    result = select_query("SELECT COUNT(*) as count_team_id FROM Teams WHERE team_id = %s;",(team_id,))["count_team_id"]
+    if not result:
+        raise HTTPException(status_code=409,detail="team id not found!!")
+def check_time(new_time,room_id):
+    new_time_datetime_format = datetime.strptime(new_time, "%Y-%m-%d %H:%M")
+    if datetime.now() > new_time_datetime_format:
+        return False
+    duration_minutes = select_query("SELECT duration_minutes FROM Rooms WHERE room_id = %s;",(room_id,))
+    booking_room = select_query("SELECT * FROM Bookings WHERE room_id = %s;",(room_id,))
+    for booking in booking_room:
+        booking_datetime_format = datetime.strptime(booking["start_time"], "%Y-%m-%d %H:%M")
+        if new_time_datetime_format.date() != booking_datetime_format.date():
+            continue
+        elif new_time_datetime_format.hour < booking_datetime_format.hour + (duration_minutes*60) and new_time_datetime_format.hour > booking_datetime_format.hour - (duration_minutes*60):
+            return False
+    return True
+                   

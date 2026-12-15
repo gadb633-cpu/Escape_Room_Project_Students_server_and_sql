@@ -1,9 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI,HTTPException
 from create_table import create_tables
 from db.dal import select_query,query
-from pydantic import BaseModel,Field,PositiveInt
+from pydantic import BaseModel,Field,PositiveInt,datetime
 from typing import Literal
-from helper_func import get_info_to_put,check_if_found
+from helper_func import get_info_to_put,check_if_found,check_answer
 from contextlib import asynccontextmanager
 
 @asynccontextmanager
@@ -35,7 +35,13 @@ class Puzzle(BaseModel):
     answer:str = None
     puzzle_type:Literal["TEXT","NUMBER"] = None
     hint:str=None
-        
+
+class Booking(BaseModel):
+    room_id:int
+    team_id:int
+    start_time:datetime
+    status:Literal["ACTIVE","COMPLETED","CANCELLED"] ="ACTIVE"
+    
 @app.get("/rooms")
 def get_all_rooms():
     result = select_query("SELECT * FROM Rooms;")
@@ -65,6 +71,9 @@ def put_room(room_id:int,room:Put_room):
 
 @app.delete("/rooms/{room_id}")
 def delete_room(room_id:int):
+    result_booking = select_query("SELECT COUNT(*) as room_count_booking FROM Bookings WHERE room_id = %s;",(room_id,))["room_count_booking"]
+    if not result_booking:
+        raise HTTPException(status_code=409,detail="you cant to delete!!")
     result = query("DELETE FROM Rooms WHERE room_id = %s;",(room_id,))
     check_if_found(result)
     return result    
@@ -104,6 +113,9 @@ def put_team(team_id:int,team:Team):
     
 @app.delete("/teams/{team_id}")  
 def delete_team(team_id:int):
+    result_booking = select_query("SELECT COUNT(*) as team_count_booking FROM Bookings WHERE team_id = %s;",(team_id,))["team_count_booking"]
+    if not result_booking:
+        raise HTTPException(status_code=409,detail="you cant to delete!!")
     result = query("DELETE FROM Teams WHERE team_id = %s;",(team_id,))
     check_if_found(result)
     return result
@@ -129,4 +141,12 @@ def update_puzzle(puzzle_id:int,puzzle:Puzzle):
     check_if_found(result)
     return result
 
-  
+@app.delete("/puzzles/{puzzle_id}")
+def delete_puzzle(puzzle_id:int):
+    result = query("DELETE FROM Puzzles WHERE puzzle_id = %s;",(puzzle_id,))
+    check_if_found(result)
+    return result
+
+@app.post("/bookings")
+def add_booking(booking:Booking):
+    pass
