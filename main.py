@@ -29,6 +29,12 @@ class Put_room(BaseModel):
 class Team(BaseModel):
     name:str
     players_count:PositiveInt
+
+class Puzzle(BaseModel):
+    question:str = None
+    answer:str = None
+    puzzle_type:Literal["TEXT","NUMBER"] = None
+    hint:str=None
         
 @app.get("/rooms")
 def get_all_rooms():
@@ -57,7 +63,7 @@ def put_room(room_id:int,room:Put_room):
     check_if_found(result)
     return result
 
-@app.delete("/rooms/{room_id}") # TODO to add val booking
+@app.delete("/rooms/{room_id}")
 def delete_room(room_id:int):
     result = query("DELETE FROM Rooms WHERE room_id = %s;",(room_id,))
     check_if_found(result)
@@ -101,3 +107,26 @@ def delete_team(team_id:int):
     result = query("DELETE FROM Teams WHERE team_id = %s;",(team_id,))
     check_if_found(result)
     return result
+
+@app.get("/rooms/{room_id}/puzzles")
+def get_all_puzzles(room_id:int):
+    result = select_query("SELECT * FROM Puzzles WHERE room_id = %s;",(room_id,))
+    check_if_found(result)
+    return result
+
+@app.post("/rooms/{room_id}/puzzles")
+def add_puzzle(room_id:int,puzzle:Puzzle):
+    result = query("INSERT INTO Puzzles(room_id,question,answer,puzzle_type,hint) VALUES(%s,%s,%s,%s,%s);",
+            (room_id,puzzle.question,puzzle.answer,puzzle.puzzle_type,puzzle.hint))
+    return result
+
+@app.put("/puzzles/{puzzle_id}")
+def update_puzzle(puzzle_id:int,puzzle:Puzzle):
+    puzzle_dict= puzzle.model_dump(exclude_none=True)
+    keys,values = get_info_to_put(puzzle_dict)
+    values.append(puzzle_id)
+    result = query(f"UPDATE Puzzles SET {keys} WHERE puzzle_id = %s;",(values))
+    check_if_found(result)
+    return result
+
+  
