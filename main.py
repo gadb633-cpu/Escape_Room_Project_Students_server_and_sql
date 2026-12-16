@@ -1,7 +1,7 @@
 from unittest import result
 from fastapi import FastAPI,HTTPException
 from create_table import create_tables
-from db.dal import select_query,query
+from db.dal import select_query,query,fue_query
 from pydantic import BaseModel,Field,PositiveInt
 from typing import Literal
 from helper_func import get_info_to_put,check_if_found,check_answer,check_room_id,check_time_coincides,check_time_in_the_past,check_team_id
@@ -43,7 +43,18 @@ class Booking(BaseModel):
     team_id:int
     start_time:datetime
     status:Literal["ACTIVE","COMPLETED","CANCELLED"] ="ACTIVE"
-    
+
+class Game(BaseModel):
+    status:Literal["IN_PROGRESS","FINISHED"]
+    hints_used:int = 0
+    mistakes:int = 0
+    solved_count:int = 0
+    score:int = 0
+
+# class Game_puzzle(BaseModel):
+#     game_id:int
+#     puzzle_id:int
+            
 @app.get("/rooms")
 def get_all_rooms():
     result = select_query("SELECT * FROM Rooms;")
@@ -58,7 +69,7 @@ def add_room(room:Room):
 
 @app.get("/rooms/{room_id}")
 def get_room_by_id(room_id:int):
-    result= select_query("SELECT * FROM Rooms WHERE room_id = %s;",(room_id,))
+    result= select_query("SELECT * FROM Rooms WHERE room_id = %s;",(room_id,),fetchall=False)
     check_if_found(result)
     return result
 
@@ -100,7 +111,7 @@ def add_team(team:Team):
 
 @app.get("/teams/{team_id}")
 def get_team_by_id(team_id:int):
-    result= select_query("SELECT * FROM Teams WHERE team_id = %s;",(team_id,))
+    result= select_query("SELECT * FROM Teams WHERE team_id = %s;",(team_id,),fetchall=False)
     check_if_found(result)
     return result
 
@@ -168,7 +179,7 @@ def get_all_bookings():
 
 @app.get("/bookings/{booking_id}")
 def get_booking_by_id(booking_id:int):
-    result= select_query("SELECT * FROM Bookings WHERE booking_id= %s;",(booking_id,))
+    result= select_query("SELECT * FROM Bookings WHERE booking_id= %s;",(booking_id,),fetchall=False)
     check_if_found(result)
     return result
 
@@ -181,5 +192,17 @@ def cancelled_booking(booking_id:int):
     return result
 
 @app.post("/bookings/{booking_id}/start")
-def start_game(booking_id:int):
-    pass
+def start_game(booking_id:int,game:Game):
+    queries = []
+    exists_booking = get_booking_by_id(booking_id)
+    if_already_start_game = select_query("SELECT * FROM Games WHERE booking_id = %s;",(booking_id,))
+    if if_already_start_game:
+        raise HTTPException(status_code=409,detail="game already started!")
+    room_id = get_room_by_id(exists_booking["room_id"])
+    puzzles_by_room = select_query("SELECT * FROM Puzzles WHERE room_id = %s;",(room_id["room_id"],))
+    game_query = ("INSERT INTO Games(booking_id,status,time_used,hints_used,mistakes,solved_count,score) VALUES(%s,%s,%s,%s,%s,%s,%s);",
+                   (booking_id,game.status,room_id["duration_minutes"],game.hints_used,game.mistakes,game.solved_count,game.score))
+    for p in puzzles_by_room:
+        queries.append(("INSERT INTO Game_puzzles(puzzle_id,game_id) VALUES(%s,%s);",p["puzzle_id"]))
+    result = fue_query(game_query,queries)
+    return result
