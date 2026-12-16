@@ -1,10 +1,12 @@
+from unittest import result
 from fastapi import FastAPI,HTTPException
 from create_table import create_tables
 from db.dal import select_query,query
-from pydantic import BaseModel,Field,PositiveInt,datetime
+from pydantic import BaseModel,Field,PositiveInt
 from typing import Literal
-from helper_func import get_info_to_put,check_if_found,check_answer
+from helper_func import get_info_to_put,check_if_found,check_answer,check_room_id,check_time_coincides,check_time_in_the_past,check_team_id
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 @asynccontextmanager
 async def lifespan(app:FastAPI):
@@ -149,4 +151,35 @@ def delete_puzzle(puzzle_id:int):
 
 @app.post("/bookings")
 def add_booking(booking:Booking):
+    players = select_query("SELECT * FROM Teams WHERE team_id = %s;",(booking.team_id,),fetchall=False)["players_count"]
+    check_room_id(booking.room_id,players)
+    check_team_id(booking.team_id)
+    check_time_in_the_past(booking.start_time)
+    check_time_coincides(booking.start_time,booking.room_id)
+    result = query("INSERT INTO Bookings(room_id,team_id,start_time,status) VALUES(%s,%s,%s,%s);",
+                   (booking.room_id,booking.team_id,booking.start_time,booking.status))
+    return result
+
+@app.get("/bookings")
+def get_all_bookings():
+    result = select_query("SELECT * FROM Bookings;")
+    check_if_found(result)
+    return result
+
+@app.get("/bookings/{booking_id}")
+def get_booking_by_id(booking_id:int):
+    result= select_query("SELECT * FROM Bookings WHERE booking_id= %s;",(booking_id,))
+    check_if_found(result)
+    return result
+
+@app.patch("/bookings/{booking_id}/cancel")
+def cancelled_booking(booking_id:int):
+    time_booking = select_query("SELECT * FROM Bookings WHERE booking_id=%s;",(booking_id,),fetchall=False)
+    check_time_in_the_past(time_booking["start_time"])
+    result = query("UPDATE Bookings SET status = %s WHERE booking_id = %s;",("CANCELLED",booking_id))
+    check_if_found(result)
+    return result
+
+@app.post("/bookings/{booking_id}/start")
+def start_game(booking_id:int):
     pass
